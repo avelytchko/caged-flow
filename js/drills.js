@@ -82,7 +82,10 @@ export const DRILLS = {
     options: [
       { id: 'mode', label: 'Mode', type: 'select', def: 'single',
         choices: [{ v: 'single', l: 'One string at a time' }, { v: 'all', l: 'Every instance on the neck' }] },
-      OPT_LEN, OPT_FRETS, OPT_STRINGS, OPT_NATURALS, OPT_INPUT,
+      OPT_LEN, OPT_FRETS, OPT_STRINGS, OPT_NATURALS,
+      { id: 'hints', label: 'Hints', type: 'select', def: 'none', showIf: (o) => o.input === 'mic' && o.mode === 'single',
+        choices: [{ v: 'all', l: 'All notes' }, { v: 'none', l: 'None' }] },
+      OPT_INPUT,
     ],
     create(ctx) {
       const o = ctx.opts;
@@ -107,7 +110,9 @@ export const DRILLS = {
         },
         drawBase(extra = []) {
           const win = range(6).map((s) => (s === cur.s ? [0, maxF] : null));
-          ctx.draw({ windows: [{ win, color: '#ffd166', opacity: 0.18 }], notes: extra });
+          const hint = useMic && o.hints === 'all'
+            ? T.allPositions(cur.p, maxF, [cur.s]).map((n) => ({ ...n, cls: 'scale', label: ctx.name(cur.p) })) : [];
+          ctx.draw({ windows: [{ win, color: '#ffd166', opacity: 0.18 }], notes: hint.concat(extra) });
         },
         finish(ok, f) {
           locked = true;
@@ -246,7 +251,7 @@ export const DRILLS = {
       scaleOpt(['minPent', 'majPent', 'blues', 'major', 'minor', 'majArp', 'minArp', 'dom7Arp'], 'minPent'),
       OPT_SHAPES, OPT_KEY,
       { id: 'hints', label: 'Hints', type: 'select', def: 'roots',
-        choices: [{ v: 'window', l: 'Roots + outline' }, { v: 'roots', l: 'Roots only' }, { v: 'none', l: 'None (find it yourself)' }] },
+        choices: [{ v: 'all', l: 'All notes', showIf: (o) => o.input === 'mic' }, { v: 'window', l: 'Roots + outline' }, { v: 'roots', l: 'Roots only' }, { v: 'none', l: 'None (find it yourself)' }] },
       OPT_INPUT],
     create(ctx) {
       const o = ctx.opts;
@@ -267,6 +272,7 @@ export const DRILLS = {
       };
       const notesOf = (inst) => T.notesInShape(inst, cur.tonic, sc.ints, cur.ref, ctx.frets);
       const showRoots = () => o.hints !== 'none';
+      const label = (n) => (o.hints === 'all' ? ctx.name(n.pc, cur.flat) : T.INTERVALS[n.interval]);
 
       const impl = {
         next() {
@@ -298,16 +304,18 @@ export const DRILLS = {
           return showRoots() ? cur.notes.filter((n) => n.interval === 0) : [];
         },
         render() {
-          const notes = this.given().map((n) => ({ s: n.s, f: n.f, cls: 'root', label: 'R' }));
+          const notes = o.hints === 'all'
+            ? cur.notes.map((n) => ({ s: n.s, f: n.f, cls: n.interval === 0 ? 'root' : 'scale', label: label(n) }))
+            : this.given().map((n) => ({ s: n.s, f: n.f, cls: 'root', label: 'R' }));
           for (const k of placed) {
             const [s, f] = k.split('-').map(Number);
             notes.push({ s, f, cls: 'user' });
           }
           if (useMic) {
             // On the way down only the descent is lit, so progress stays visible.
-            for (let i = seqIdx > top ? top : 0; i < seqIdx; i++) notes.push({ s: seq[i].s, f: seq[i].f, cls: 'correct', label: T.INTERVALS[seq[i].interval] });
+            for (let i = seqIdx > top ? top : 0; i < seqIdx; i++) notes.push({ s: seq[i].s, f: seq[i].f, cls: 'correct', label: label(seq[i]) });
           }
-          const windows = o.hints === 'window' ? [{ win: cur.inst.win, color: T.SHAPE_COLORS[cur.shapeId] }] : [];
+          const windows = o.hints === 'window' || o.hints === 'all' ? [{ win: cur.inst.win, color: T.SHAPE_COLORS[cur.shapeId] }] : [];
           ctx.draw({ notes, windows });
         },
         onTap(s, f) {

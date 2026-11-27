@@ -70,14 +70,19 @@ function renderDrillSetup(id) {
   const saved = S.settings()['opt_' + id] || {};
   const opts = {};
   for (const o of d.options) opts[o.id] = saved[o.id] !== undefined ? saved[o.id] : structuredClone(o.def);
+  // Options and choices may set showIf(opts); a hidden selected choice falls back to the default.
+  const shown = (x) => !x.showIf || x.showIf(opts);
   const draw = () => {
+    for (const o of d.options) {
+      if (o.type !== 'multi' && !o.choices.some((c) => c.v === opts[o.id] && shown(c))) opts[o.id] = structuredClone(o.def);
+    }
     view.innerHTML = `
       <div class="setup card">
         <button class="icon-btn back" data-a="back">←</button>
         <div class="setup-head"><span class="drill-icon">${d.icon}</span><div><h2>${d.title}</h2><p class="muted">${d.blurb}</p></div></div>
-        ${d.options.map((o) => `
+        ${d.options.filter(shown).map((o) => `
           <div class="opt"><div class="label">${o.label}</div><div class="chips">
-            ${o.choices.map((c) => {
+            ${o.choices.filter(shown).map((c) => {
               const on = o.type === 'multi' ? opts[o.id].includes(c.v) : opts[o.id] === c.v;
               const color = o.id === 'shapes' ? ` style="--chip:${T.SHAPE_COLORS[c.v]}"` : '';
               return `<button class="chip ${on ? 'on' : ''}" data-o="${o.id}" data-v='${JSON.stringify(c.v)}'${color}>${c.l}</button>`;
