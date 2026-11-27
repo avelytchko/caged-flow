@@ -257,7 +257,7 @@ export const DRILLS = {
       const o = ctx.opts;
       const sc = T.SCALES[o.scale];
       const useMic = o.input === 'mic';
-      let cur, last, placed, checked, seq, seqIdx, top, slips, lastWrong, lastMatch;
+      let cur, last, placed, checked, seq, seqIdx, top, slips, lastWrong, lastMatch, fingers = false;
 
       const build = () => {
         for (let tries = 0; tries < 40; tries++) {
@@ -272,7 +272,12 @@ export const DRILLS = {
       };
       const notesOf = (inst) => T.notesInShape(inst, cur.tonic, sc.ints, cur.ref, ctx.frets);
       const showRoots = () => o.hints !== 'none';
-      const label = (n) => (o.hints === 'all' ? ctx.name(n.pc, cur.flat) : T.INTERVALS[n.interval]);
+      // One finger per fret from the start of the shape on that string; open position: finger = fret.
+      const finger = (n) => {
+        const a = cur.inst.win[n.s][0];
+        return String(Math.min(4, a === 0 ? n.f : Math.max(1, n.f - a + 1)));
+      };
+      const label = (n) => (o.hints !== 'all' ? T.INTERVALS[n.interval] : fingers ? finger(n) : ctx.name(n.pc, cur.flat));
 
       const impl = {
         next() {
@@ -289,7 +294,7 @@ export const DRILLS = {
             seq = asc.concat(asc.slice(0, -1).reverse());
             top = asc.length - 1;
             seqIdx = 0; slips = 0; lastWrong = null; lastMatch = null;
-            ctx.actions([{ label: 'Skip', fn: () => this.reveal(false) }]);
+            this.micActions();
           } else {
             ctx.actions([
               { label: 'Check', primary: true, fn: () => this.check() },
@@ -299,6 +304,10 @@ export const DRILLS = {
           }
           this.render();
           ctx.qStart();
+        },
+        micActions() {
+          const toggle = { label: fingers ? 'Notes' : 'Fingers', fn: () => { fingers = !fingers; this.micActions(); this.render(); } };
+          ctx.actions([{ label: 'Skip', fn: () => this.reveal(false) }, ...(o.hints === 'all' ? [toggle] : [])]);
         },
         given() {
           return showRoots() ? cur.notes.filter((n) => n.interval === 0) : [];
