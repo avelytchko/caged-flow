@@ -257,7 +257,8 @@ export const DRILLS = {
       const o = ctx.opts;
       const sc = T.SCALES[o.scale];
       const useMic = o.input === 'mic';
-      let cur, last, placed, checked, seq, seqIdx, top, slips, lastWrong, lastMatch, fingers = false;
+      let cur, last, placed, checked, seq, seqIdx, top, slips, lastWrong, lastMatch, labelMode = 'Notes';
+      const LABEL_MODES = ['Notes', 'Intervals', 'Fingers'];
 
       const build = () => {
         for (let tries = 0; tries < 40; tries++) {
@@ -277,7 +278,7 @@ export const DRILLS = {
         const a = cur.inst.win[n.s][0];
         return String(Math.min(4, a === 0 ? n.f : Math.max(1, n.f - a + 1)));
       };
-      const label = (n) => (o.hints !== 'all' ? T.INTERVALS[n.interval] : fingers ? finger(n) : ctx.name(n.pc, cur.flat));
+      const label = (n) => (o.hints !== 'all' || labelMode === 'Intervals' ? T.INTERVALS[n.interval] : labelMode === 'Fingers' ? finger(n) : ctx.name(n.pc, cur.flat));
 
       const impl = {
         next() {
@@ -306,7 +307,9 @@ export const DRILLS = {
           ctx.qStart();
         },
         micActions() {
-          const toggle = { label: fingers ? 'Notes' : 'Fingers', fn: () => { fingers = !fingers; this.micActions(); this.render(); } };
+          // The button names the label mode it switches to: Notes → Intervals → Fingers → Notes.
+          const nextMode = LABEL_MODES[(LABEL_MODES.indexOf(labelMode) + 1) % LABEL_MODES.length];
+          const toggle = { label: nextMode, fn: () => { labelMode = nextMode; this.micActions(); this.render(); } };
           ctx.actions([{ label: 'Skip', fn: () => this.reveal(false) }, ...(o.hints === 'all' ? [toggle] : [])]);
         },
         given() {
